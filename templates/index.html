@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>OOSD Comparison Demo</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f0f0f0; padding: 20px; }
+        .panel { background: white; border: 1px solid #ccc; padding: 15px; height: 100%; }
+        .panel-header { font-weight: bold; border-bottom: 2px solid #333; margin-bottom: 15px; padding-bottom: 5px; }
+        .status-box { font-family: monospace; font-size: 1.1em; margin-bottom: 10px; }
+        .log-container { background: #000; color: #ccc; font-family: monospace; height: 150px; overflow-y: scroll; padding: 10px; font-size: 0.9rem; border: 1px solid #333; }
+        .btn-custom { width: 100%; margin-bottom: 5px; text-align: left; }
+        .table-sm td, .table-sm th { font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h4 class="text-center mb-4">SO SÁNH MÔ HÌNH: ANEMIC vs RICH DOMAIN</h4>
+
+    <div class="row mb-3">
+        <div class="col-md-6">
+            <div class="panel">
+                <div class="panel-header">1. ANEMIC MODEL (Transaction Script)</div>
+                <div class="status-box">
+                    Status: <b id="anemic-status">NEW</b> | Total: <b id="anemic-total">0</b>
+                </div>
+                <table class="table table-bordered table-sm mb-3">
+                    <thead><tr class="table-light"><th>Item</th><th>Price</th></tr></thead>
+                    <tbody id="anemic-items"></tbody>
+                </table>
+                
+                <hr>
+                <button onclick="req('anemic', 'add')" class="btn btn-secondary btn-sm btn-custom">1. Add Item (Product A)</button>
+                <button onclick="req('anemic', 'pay')" class="btn btn-secondary btn-sm btn-custom">2. Process Payment</button>
+                <button onclick="req('anemic', 'fail_test')" class="btn btn-dark btn-sm btn-custom">3. TEST: Force Add Item (After Paid)</button>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="panel">
+                <div class="panel-header">2. RICH MODEL (Domain Driven)</div>
+                <div class="status-box">
+                    Status: <b id="rich-status">NEW</b> | Total: <b id="rich-total">0</b>
+                </div>
+                <table class="table table-bordered table-sm mb-3">
+                    <thead><tr class="table-light"><th>Item</th><th>Price</th></tr></thead>
+                    <tbody id="rich-items"></tbody>
+                </table>
+
+                <hr>
+                <button onclick="req('rich', 'add')" class="btn btn-primary btn-sm btn-custom">1. Add Item (Product A)</button>
+                <button onclick="req('rich', 'pay')" class="btn btn-primary btn-sm btn-custom">2. Process Payment</button>
+                <button onclick="req('rich', 'fail_test')" class="btn btn-dark btn-sm btn-custom">3. TEST: Force Add Item (After Paid)</button>
+            </div>
+        </div>
+    </div>
+
+    <h6>System Output Logs:</h6>
+    <div id="logs" class="log-container">Initializing system...</div>
+    <div class="text-end mt-2">
+        <button onclick="req('none', 'reset')" class="btn btn-outline-dark btn-sm">Reset System</button>
+    </div>
+</div>
+
+<script>
+    async function req(mode, action) {
+        const res = await fetch('/action', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ mode, action })
+        });
+        const data = await res.json();
+        
+        // Log handler
+        const logBox = document.getElementById('logs');
+        const timestamp = new Date().toLocaleTimeString();
+        const prefix = data.status === 'ERROR' ? '[ERROR]' : '[INFO]';
+        const color = data.status === 'ERROR' ? 'red' : '#00ff00';
+        
+        logBox.innerHTML += `<div><span style="color:#888">[${timestamp}]</span> <span style="color:${color}">${prefix}</span> ${data.log}</div>`;
+        logBox.scrollTop = logBox.scrollHeight;
+
+        updateUI(data.anemic, data.rich);
+    }
+
+    function updateUI(anemic, rich) {
+        // Anemic
+        document.getElementById('anemic-status').innerText = anemic.status;
+        document.getElementById('anemic-total').innerText = anemic.total;
+        renderTable('anemic-items', anemic.items);
+
+        // Rich
+        document.getElementById('rich-status').innerText = rich.status;
+        document.getElementById('rich-total').innerText = rich.total;
+        renderTable('rich-items', rich.items);
+    }
+
+    function renderTable(id, items) {
+        const tbody = document.getElementById(id);
+        tbody.innerHTML = items.length ? items.map(i => `<tr><td>${i.name}</td><td>${i.price}</td></tr>`).join('') : '<tr><td colspan="2" class="text-center text-muted">Empty</td></tr>';
+    }
+
+    // Initial load
+    fetch('/state').then(r => r.json()).then(d => updateUI(d.anemic, d.rich));
+</script>
+
+</body>
+</html>
